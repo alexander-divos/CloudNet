@@ -14,7 +14,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    name: Build and publish
+    permissions:
+      contents: read
+      checks: write
+    name: Build and test
 
     steps:
       - name: Checkout repository
@@ -32,12 +35,8 @@ jobs:
         with:
           add-job-summary: always
           cache-cleanup: on-success
-          cache-read-only: ${{ github.ref != 'refs/heads/nightly' }}
-          cache-encryption-key: ${{ secrets.GRADLE_CONFIG_CACHE_SECRET }}
-          # automatically publishes build scans on nightly
-          build-scan-publish: ${{ github.ref == 'refs/heads/nightly' }}
-          build-scan-terms-of-use-agree: yes
-          build-scan-terms-of-use-url: 'https://gradle.com/terms-of-service'
+          cache-read-only: true
+          build-scan-publish: false
 
       - name: Execute build and tests
         run: ./gradlew build genUpdaterInformation --no-daemon
@@ -48,39 +47,7 @@ jobs:
         with:
           large_files: true
           files: '**/build/test-results/test/TEST-*.xml'
-          comment_mode: ${{ github.event_name == 'pull_request' && 'always' || 'off' }}
-
-      - name: Get branch name
-        id: branch-name
-        uses: tj-actions/branch-names@v9
-
-      - name: Publish updater metadata
-        uses: s0/git-publish-subdir-action@develop
-        if: ${{ github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/heads/renovate/') }}
-        env:
-          REPO: git@github.com:CloudNetService/launchermeta.git
-          BRANCH: ${{ steps.branch-name.outputs.current_branch }}
-          FOLDER: '.launchermeta'
-          SQUASH_HISTORY: true
-          SKIP_EMPTY_COMMITS: true
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          MESSAGE: 'Update launcher meta for {target-branch} (commit: {sha})'
-
-      - name: Set version type in GitHub environment
-        run: |
-          if [ "$(./gradlew properties | awk '/^version:/ { print $2; }' | grep '\-SNAPSHOT')" ]; then
-            echo "STATUS=snapshot" >> $GITHUB_ENV
-          else
-            echo "STATUS=release" >> $GITHUB_ENV
-          fi
-
-      - name: Publish snapshot to central portal
-        if: ${{ github.event_name == 'push' && env.STATUS != 'release' && startsWith(github.ref, 'refs/heads/nightly') }}
-        run: ./gradlew publish --no-daemon
-        env:
-          CENTRAL_USER: "${{ secrets.CENTRAL_USER }}"
-          CENTRAL_PASSWORD: "${{ secrets.CENTRAL_PASSWORD }}"
+          comment_mode: off
 
       - name: Prepare artifacts zip
         run: |
