@@ -44,13 +44,6 @@ import org.incendo.cloud.context.CommandInput;
 @Description("command-help-description")
 public final class HelpCommand {
 
-  private static final RowedFormatter<CommandInfo> HELP_LIST_FORMATTER = RowedFormatter.<CommandInfo>builder()
-    .defaultFormatter(ColumnFormatter.builder().columnTitles("Name(s)", "Description", "Permission").build())
-    .column(info -> info.joinNameToAliases(", "))
-    .column(CommandInfo::description)
-    .column(CommandInfo::permission)
-    .build();
-
   private final CommandProvider commandProvider;
 
   @Inject
@@ -75,8 +68,19 @@ public final class HelpCommand {
   }
 
   @Command("help|ask|?")
-  public void displayHelp(@NonNull CommandSource source) {
-    source.sendMessage(HELP_LIST_FORMATTER.format(this.commandProvider.commands()));
+  public void displayHelp(@NonNull @Service I18n i18n, @NonNull CommandSource source) {
+    var formatter = RowedFormatter.<CommandInfo>builder()
+      .defaultFormatter(ColumnFormatter.builder()
+        .columnTitles(
+          i18n.translate("command-table-header-names"),
+          i18n.translate("command-table-header-description"),
+          i18n.translate("command-table-header-permission"))
+        .build())
+      .column(info -> info.joinNameToAliases(", "))
+      .column(CommandInfo::description)
+      .column(CommandInfo::permission)
+      .build();
+    source.sendMessage(formatter.format(this.commandProvider.commands()));
   }
 
   @Command("help|ask|? <command>")

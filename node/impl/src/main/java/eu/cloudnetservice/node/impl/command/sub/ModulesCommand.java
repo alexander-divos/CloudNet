@@ -65,32 +65,6 @@ public final class ModulesCommand {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(ModulesCommand.class);
 
-  private static final RowedFormatter<ModuleWrapper> MODULES_FORMATTER = RowedFormatter.<ModuleWrapper>builder()
-    .defaultFormatter(ColumnFormatter.builder()
-      .columnTitles("Name", "Version", "Author", "Lifecycle", "Description")
-      .build())
-    .column(wrapper -> wrapper.module().name())
-    .column(wrapper -> wrapper.module().version())
-    .column(wrapper -> {
-      var author = wrapper.moduleConfiguration().author();
-      return author == null ? "No author provided" : author;
-    })
-    .column(ModuleWrapper::moduleLifeCycle)
-    .column(wrapper -> {
-      var description = wrapper.moduleConfiguration().description();
-      return description == null ? "No description provided" : description;
-    })
-    .build();
-  private static final RowedFormatter<ModuleEntry> MODULE_ENTRY_FORMATTER = RowedFormatter.<ModuleEntry>builder()
-    .defaultFormatter(ColumnFormatter.builder()
-      .columnTitles("Name", "Author", "Description", "Website")
-      .build())
-    .column(ModuleEntry::name)
-    .column(entry -> String.join(", ", entry.maintainers()))
-    .column(ModuleEntry::description)
-    .column(ModuleEntry::website)
-    .build();
-
   private final ModuleProvider provider;
   private final ModulesHolder availableModules;
   private final ConsoleProgressWrappers consoleProgressWrappers;
@@ -285,13 +259,47 @@ public final class ModulesCommand {
   }
 
   @Command("modules|module list")
-  public void listModules(@NonNull CommandSource source) {
-    source.sendMessage(MODULES_FORMATTER.format(this.provider.modules()));
+  public void listModules(@NonNull @Service I18n i18n, @NonNull CommandSource source) {
+    var formatter = RowedFormatter.<ModuleWrapper>builder()
+      .defaultFormatter(ColumnFormatter.builder()
+        .columnTitles(
+          i18n.translate("command-table-header-name"),
+          i18n.translate("command-table-header-version"),
+          i18n.translate("command-table-header-author"),
+          i18n.translate("command-table-header-lifecycle"),
+          i18n.translate("command-table-header-description"))
+        .build())
+      .column(wrapper -> wrapper.module().name())
+      .column(wrapper -> wrapper.module().version())
+      .column(wrapper -> {
+        var author = wrapper.moduleConfiguration().author();
+        return author == null ? "No author provided" : author;
+      })
+      .column(ModuleWrapper::moduleLifeCycle)
+      .column(wrapper -> {
+        var description = wrapper.moduleConfiguration().description();
+        return description == null ? "No description provided" : description;
+      })
+      .build();
+    source.sendMessage(formatter.format(this.provider.modules()));
   }
 
   @Command("modules|module available")
-  public void listAvailableModules(@NonNull CommandSource source) {
-    source.sendMessage(MODULE_ENTRY_FORMATTER.format(this.availableModules.entries()));
+  public void listAvailableModules(@NonNull @Service I18n i18n, @NonNull CommandSource source) {
+    var formatter = RowedFormatter.<ModuleEntry>builder()
+      .defaultFormatter(ColumnFormatter.builder()
+        .columnTitles(
+          i18n.translate("command-table-header-name"),
+          i18n.translate("command-table-header-author"),
+          i18n.translate("command-table-header-description"),
+          i18n.translate("command-table-header-website"))
+        .build())
+      .column(ModuleEntry::name)
+      .column(entry -> String.join(", ", entry.maintainers()))
+      .column(ModuleEntry::description)
+      .column(ModuleEntry::website)
+      .build();
+    source.sendMessage(formatter.format(this.availableModules.entries()));
   }
 
   @Command(value = "modules|module load <module>", requiredSender = ConsoleCommandSource.class)
